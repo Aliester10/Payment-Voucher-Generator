@@ -87,6 +87,11 @@ const generateSingleExcel = async (pvNo, items, bankObj, staffName, verifierName
   // Widen column D slightly so 'Project Card :' fits
   sheet.getColumn('D').width = 16;
   sheet.getColumn('G').width = 16; // ensure invoice text also fits
+  // Replace logo with text
+  sheet.getCell('F1').value = 'nandechio';
+  sheet.getCell('F1').font = { name: 'Calibri', size: 28, bold: true, color: { argb: 'FF808080' } };
+  sheet.getCell('F1').alignment = { horizontal: 'right', vertical: 'middle' };
+  try { sheet.mergeCells('F1:H2'); } catch(e) {}
 
   // Header
   sheet.getCell('C3').value = firstItem.payToVendor || '-';
