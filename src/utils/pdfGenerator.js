@@ -87,8 +87,6 @@ const generateSinglePDF = async (pvNo, items, bankObj, staffName, verifierName =
 
   doc.setFont('helvetica');
 
-  const logoDataUrl = await getLogoDataUrl();
-
   // --- HEADER SECTION ---
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
@@ -96,12 +94,11 @@ const generateSinglePDF = async (pvNo, items, bankObj, staffName, verifierName =
   // Left align text without box
   doc.text('PAYMENT VOUCHER', 14, 20);
 
-  if (logoDataUrl) {
-    // Add image at the top right.
-    // pageWidth = 210. 196 is the right margin.
-    // Image width 40, height 10.
-    doc.addImage(logoDataUrl, 'JPEG', 156, 12, 40, 10);
-  }
+  // Replace logo with text
+  doc.setFontSize(28);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(128, 128, 128);
+  doc.text('nandechio', 196, 20, { align: 'right' });
 
   // --- INFO SECTION ---
   doc.setFontSize(9);
@@ -300,22 +297,7 @@ const generateSinglePDF = async (pvNo, items, bankObj, staffName, verifierName =
   return doc;
 };
 
-const getLogoDataUrl = async () => {
-  try {
-    const response = await fetch('./logo.jpg');
-    if (response.ok) {
-      const blob = await response.blob();
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.readAsDataURL(blob);
-      });
-    }
-  } catch (e) {
-    console.error('Failed to load logo:', e);
-  }
-  return null;
-};
+
 
 export const downloadSinglePDF = async (pvNo, items, bankObj, staffName = '', verifierName = '') => {
   try {
