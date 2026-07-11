@@ -9,21 +9,28 @@ export const parseExcelFile = (file) => {
         const data = e.target.result;
         const workbook = XLSX.read(data, { type: 'binary' });
         
-        // Asumsi data ada di sheet pertama
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+        let rawData = [];
+        let headerRowIndex = -1;
         
-        // Convert to array of arrays to find the actual header row
-        const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
-        
-        // Find the row index that contains our headers (look for 'PV No' or 'date')
-        let headerRowIndex = 0;
-        for (let i = 0; i < rawData.length; i++) {
-          const row = rawData[i];
-          if (row.some(cell => String(cell).toLowerCase().includes('pv no') || String(cell).toLowerCase().includes('tanggal'))) {
-            headerRowIndex = i;
-            break;
+        // Cari sheet yang memiliki header yang valid
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const data = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+          
+          for (let i = 0; i < data.length; i++) {
+            const row = data[i];
+            if (row.some(cell => String(cell).toLowerCase().includes('pv no') || String(cell).toLowerCase().includes('tanggal'))) {
+              rawData = data;
+              headerRowIndex = i;
+              break;
+            }
           }
+          if (headerRowIndex !== -1) break;
+        }
+
+        if (headerRowIndex === -1) {
+          resolve({ raw: [], grouped: {} });
+          return;
         }
 
         const headers = rawData[headerRowIndex].map(h => String(h).toLowerCase().trim());
@@ -39,9 +46,19 @@ export const parseExcelFile = (file) => {
             let rawDesc = getVal(['description', 'deskripsi', 'keterangan']);
             let invoiceNumber = '';
             let paymentType = '';
+            let eFaktur = '';
+            let dpp = '';
             let cleanDescription = String(rawDesc);
 
-            const match = cleanDescription.match(/^(?:Inv(?:oice)?\s*no\s*:\s*)?(.*?)\s*\((DP|FP)\)\s*(?:-|–)?\s*(.*)$/i);
+            const dppRegex = /DPP\s*[:=]?\s*([^\(]+?)\s*\(([^)]+)\)/i;
+            const dppMatch = cleanDescription.match(dppRegex);
+            if (dppMatch) {
+              dpp = dppMatch[1].trim();
+              eFaktur = dppMatch[2].trim();
+              cleanDescription = cleanDescription.replace(dppRegex, '').trim();
+            }
+
+            const match = cleanDescription.match(/^(?:Inv(?:oice)?\s*no\s*:\s*)?(.*?)\s*\((DP|FP)\)\s*(?:-|\u2013)?\s*(.*)$/i);
             if (match) {
               invoiceNumber = match[1].trim();
               paymentType = match[2].toUpperCase() === 'DP' ? 'Down Payment' : 'Final Payment';
@@ -57,6 +74,8 @@ export const parseExcelFile = (file) => {
               descriptions: cleanDescription,
               invoiceNumber: invoiceNumber,
               paymentType: paymentType,
+              eFaktur: eFaktur,
+              dpp: dpp,
             sumTotalInvoice: parseFloat(getVal(['sum total', 'invoice'])) || 0,
             vat: parseFloat(getVal(['vat', 'ppn'])) || 0,
             wht23: parseFloat(getVal(['wht', '23'])) || 0,

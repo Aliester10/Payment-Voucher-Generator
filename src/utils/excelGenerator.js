@@ -114,18 +114,23 @@ const generateSingleExcel = async (pvNo, items, bankObj, staffName, verifierName
       insertRows.push({ type: 'main', no: rowCounter++, ac: item.account || '-', coa: item.coa || '-', desc: item.descriptions || '-', amt: baseAmount });
       totalAmount += baseAmount;
 
-      if (item.invoiceNumber || item.poNumber || item.projectCard || item.location) {
+      if (item.invoiceNumber || item.poNumber || item.projectCard || item.location || item.eFaktur) {
         if (item.invoiceNumber) {
           insertRows.push({ type: 'invoice', invoice: item.invoiceNumber, paymentType: item.paymentType || '' });
         }
         if (item.poNumber) insertRows.push({ type: 'po', po: item.poNumber });
         if (item.projectCard) insertRows.push({ type: 'project', project: item.projectCard });
         if (item.location) insertRows.push({ type: 'location', loc: item.location });
+        if (item.eFaktur) insertRows.push({ type: 'eFaktur', eFaktur: item.eFaktur });
       }
     }
 
     if (item.vat > 0) {
-      insertRows.push({ type: 'main', no: rowCounter++, ac: '1100.20', coa: 'VAT', desc: 'Value Added Tax', amt: item.vat });
+      let vatDesc = 'Value Added Tax';
+      if (item.dpp) {
+        vatDesc += `\nDPP = ${item.dpp}`;
+      }
+      insertRows.push({ type: 'main', no: rowCounter++, ac: '1100.20', coa: 'VAT', desc: vatDesc, amt: item.vat });
       totalAmount += item.vat;
     }
 
@@ -219,6 +224,9 @@ const generateSingleExcel = async (pvNo, items, bankObj, staffName, verifierName
       } else if (rowData.type === 'location') {
         row.getCell('D').value = 'Location :';
         row.getCell('E').value = rowData.loc;
+      } else if (rowData.type === 'eFaktur') {
+        row.getCell('D').value = 'E-Faktur :';
+        row.getCell('E').value = rowData.eFaktur;
       }
 
       row.getCell('D').alignment = { horizontal: 'right', vertical: 'middle' };
@@ -251,6 +259,7 @@ const generateSingleExcel = async (pvNo, items, bankObj, staffName, verifierName
   sheet.getCell(`C${totalRowIndex + 4}`).value = bankName;
   sheet.getCell(`C${totalRowIndex + 5}`).value = accountNo;
   sheet.getCell(`C${totalRowIndex + 7}`).value = preparedBy;
+  sheet.getCell(`C${totalRowIndex + 7}`).alignment = { horizontal: 'left', vertical: 'middle' };
   sheet.getCell(`F${totalRowIndex + 7}`).value = verifierName ? `Verified By MyC` : '';
   sheet.getCell(`F${totalRowIndex + 7}`).alignment = { horizontal: 'left', vertical: 'middle' };
   sheet.getCell(`H${totalRowIndex + 7}`).value = `${verifierName}`;
